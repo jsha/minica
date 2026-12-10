@@ -282,6 +282,11 @@ func sign(iss *issuer, domains []string, ipAddresses []string, alg x509.PublicKe
 			return nil, err
 		}
 	}
+	keyUsage := x509.KeyUsageDigitalSignature
+	if _, ok := key.(*rsa.PrivateKey); ok {
+		// The keyEncipherment bit is forbidden for ECDSA and ML-DSA keys.
+		keyUsage |= x509.KeyUsageKeyEncipherment
+	}
 	parsedIPs, err := parseIPs(ipAddresses)
 	if err != nil {
 		return nil, err
@@ -304,7 +309,7 @@ func sign(iss *issuer, domains []string, ipAddresses []string, alg x509.PublicKe
 		// https://derflounder.wordpress.com/2019/06/06/new-tls-security-requirements-for-ios-13-and-macos-catalina-10-15/
 		NotAfter: time.Now().AddDate(2, 0, 30),
 
-		KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
+		KeyUsage:              keyUsage,
 		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 		BasicConstraintsValid: true,
 		IsCA:                  false,
