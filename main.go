@@ -98,7 +98,7 @@ func readPrivateKey(keyContents []byte) (crypto.Signer, error) {
 		case *ecdsa.PrivateKey:
 			return signer.(*ecdsa.PrivateKey), nil
 		default:
-			return nil, fmt.Errorf("unsupported PKCS8 key type: %t", t)
+			return nil, fmt.Errorf("unsupported PKCS8 key type: %T", t)
 		}
 	} else if block.Type == "RSA PRIVATE KEY" {
 		return x509.ParsePKCS1PrivateKey(block.Bytes)
