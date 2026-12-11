@@ -5,6 +5,7 @@ import (
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha1"
@@ -97,6 +98,8 @@ func readPrivateKey(keyContents []byte) (crypto.Signer, error) {
 			return signer.(*rsa.PrivateKey), nil
 		case *ecdsa.PrivateKey:
 			return signer.(*ecdsa.PrivateKey), nil
+		case *mldsa.PrivateKey:
+			return signer.(*mldsa.PrivateKey), nil
 		default:
 			return nil, fmt.Errorf("unsupported PKCS8 key type: %t", t)
 		}
@@ -133,17 +136,21 @@ func makeIssuer(keyFile, certFile string, alg x509.PublicKeyAlgorithm) error {
 func makeKey(filename string, alg x509.PublicKeyAlgorithm) (crypto.Signer, error) {
 	var key crypto.Signer
 	var err error
-	switch {
-	case alg == x509.RSA:
+	switch alg {
+	case x509.RSA:
 		key, err = rsa.GenerateKey(rand.Reader, 2048)
 		if err != nil {
 			return nil, err
 		}
-	case alg == x509.ECDSA:
+	case x509.ECDSA:
 		key, err = ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
-		if err != nil {
-			return nil, err
-		}
+	case x509.MLDSA:
+		key, err = mldsa.GenerateKey(mldsa.MLDSA44())
+	default:
+		err = fmt.Errorf("unrecognized algorithm %q", alg)
+	}
+	if err != nil {
+		return nil, err
 	}
 	der, err := x509.MarshalPKCS8PrivateKey(key)
 	if err != nil {
@@ -338,7 +345,7 @@ func split(s string) (results []string) {
 func main2() error {
 	var caKey = flag.String("ca-key", "minica-key.pem", "Root private key filename, PEM encoded.")
 	var caCert = flag.String("ca-cert", "minica.pem", "Root certificate filename, PEM encoded.")
-	var caAlg = flag.String("ca-alg", "ecdsa", "Algorithm for any new keypairs: RSA or ECDSA.")
+	var caAlg = flag.String("ca-alg", "ecdsa", "Algorithm for any new keypairs: RSA, ECDSA, or MLDSA.")
 	var reuseKeys = flag.Bool("reuse-keys", false, "If only the key file exists, reuse it to generate the certificate")
 	var domains = flag.String("domains", "", "Comma separated domain names to include as Server Alternative Names.")
 	var ipAddresses = flag.String("ip-addresses", "", "Comma separated IP addresses to include as Server Alternative Names.")
@@ -373,8 +380,10 @@ will not overwrite existing keys or certificates.
 	alg := x509.RSA
 	if strings.ToLower(*caAlg) == "ecdsa" {
 		alg = x509.ECDSA
+	} else if strings.ToLower(*caAlg) == "mldsa" {
+		alg = x509.MLDSA
 	} else if strings.ToLower(*caAlg) != "rsa" {
-		fmt.Printf("Unrecognized algorithm: %s (use RSA or ECDSA)\n", *caAlg)
+		fmt.Printf("Unrecognized algorithm: %s (use RSA, ECDSA, or MLDSA)\n", *caAlg)
 		os.Exit(1)
 	}
 	if len(flag.Args()) > 0 {
